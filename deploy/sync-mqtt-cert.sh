@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 domain="${PONG_DOMAIN:-pong.164-132-199-27.sslip.io}"
-caddy_data="$(docker volume inspect edge_caddy-data -f '{{.Mountpoint}}')"
+caddy_data="$(docker volume inspect "${CADDY_VOLUME:-proxy_caddy-data}" -f '{{.Mountpoint}}')"  # Caddy commun (/srv/proxy)
 dir="$(find "$caddy_data/caddy/certificates" -mindepth 2 -maxdepth 2 -type d -name "$domain" | head -n 1)"
 
 if [ -z "$dir" ]; then

@@ -1,8 +1,8 @@
 # Pong connecté sur le VPS. Lancement : docker compose -f docker-compose.prod.yml up -d --build
 # Guide complet : docs/DEPLOIEMENT.md
 #
-# - L'API n'ouvre aucun port : Caddy (projet « edge », déjà sur le VPS) la joint par le réseau
-#   Docker partagé « fireline-edge » et la publie en HTTPS.
+# - L'API n'ouvre aucun port : le Caddy commun du VPS (/srv/proxy) la joint par le réseau
+#   Docker partagé « proxy » et la publie en HTTPS.
 # - Mosquitto n'ouvre que le port 8883 (MQTT chiffré en TLS, mot de passe obligatoire) pour les bornes.
 # - Postgres n'est accessible que depuis l'API.
 name: pong
@@ -63,7 +63,7 @@ services:
 networks:
   edge:
     external: true
-    name: fireline-edge
+    name: proxy
 
 volumes:
   db-data:

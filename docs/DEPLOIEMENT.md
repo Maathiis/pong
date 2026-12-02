@@ -5,20 +5,20 @@ sslip.io est un service gratuit : tout nom en `<ip-avec-des-tirets>.sslip.io` po
 Pour passer plus tard à un vrai domaine, il suffira de changer le nom dans `deploy/pong.caddy`, `deploy/sync-mqtt-cert.sh`
 et dans l'appli / le firmware.
 
-## Comment Pong cohabite avec Fireline
+## Comment Pong cohabite avec les autres sites du VPS
 
 ```
 VPS (164.132.199.27)
-├── /srv/fireline/edge/      Caddy « edge » : seul sur les ports 80/443, HTTPS automatique pour chaque site
-│   └── sites/*.caddy        un fichier par site → on y ajoute pong.caddy
-├── /srv/fireline/…          Fireline (préprod, prod) : ses conteneurs, sa base, ses volumes
+├── /srv/proxy/              Caddy commun (conteneur proxy-caddy-1) : seul sur les ports 80/443, HTTPS automatique
+│   └── sites/*.caddy        un fichier par site → install.sh y dépose pong.caddy
+├── /srv/fireline/…          Fireline (site client, partira sur un autre VPS) : rien de Pong n'en dépend
 └── /srv/pong/               Pong : API + Postgres + Mosquitto, dans le projet Docker « pong »
 ```
 
-- Chaque projet a ses propres conteneurs, réseau interne et volumes : la base Pong et la base Fireline sont séparées.
-- L'API Pong n'ouvre aucun port. Elle rejoint le réseau Docker `fireline-edge` (celui de Caddy) sous le nom `pong-api`.
+- Chaque projet a ses propres conteneurs, réseau interne et volumes : aucune base n'est partagée.
+- L'API Pong n'ouvre aucun port. Elle rejoint le réseau Docker `proxy` (celui du Caddy commun) sous le nom `pong-api`.
 - Seul Mosquitto ouvre un port à lui, `8883`, parce que les bornes parlent MQTT et pas HTTP.
-- `edge` est partagé : on **recharge** Caddy (`caddy reload`), on ne le redémarre jamais, pour ne pas couper Fireline.
+- Le proxy est partagé : on **recharge** Caddy (`caddy reload`), on ne le redémarre jamais, pour ne pas couper les autres sites.
 
 ## En une commande
 
@@ -75,13 +75,13 @@ Ce fichier ne quitte jamais le serveur (exclu du rsync et de git).
 ### 4. Ajouter Pong à Caddy
 
 ```bash
-sudo cp deploy/pong.caddy /srv/fireline/edge/sites/pong.caddy
-docker exec edge-caddy-1 caddy reload --config /etc/caddy/Caddyfile
+sudo cp deploy/pong.caddy /srv/proxy/sites/pong.caddy
+docker exec proxy-caddy-1 caddy reload --config /etc/caddy/Caddyfile
 curl -sI https://pong.164-132-199-27.sslip.io | head -1
 ```
 
 La dernière commande répond `502` : c'est normal, l'API n'est pas encore lancée. Ce qui compte, c'est que
-Caddy vient d'obtenir le certificat HTTPS (sinon : `docker logs edge-caddy-1 --tail 30`).
+Caddy vient d'obtenir le certificat HTTPS (sinon : `docker logs proxy-caddy-1 --tail 30`).
 
 ### 5. Créer les comptes MQTT
 
@@ -170,7 +170,7 @@ Les migrations de base s'appliquent toutes seules au démarrage de l'API.
 | Sauvegarder la base | `sudo ./deploy/sauvegarde.sh` (aussi chaque nuit à 3 h 40 et avant chaque déploiement) |
 | Restaurer une sauvegarde | `gunzip -c /srv/pong-sauvegardes/pong-….sql.gz \| docker compose -f docker-compose.prod.yml exec -T db psql -U pong pong` |
 | Tout arrêter (données gardées) | `docker compose -f docker-compose.prod.yml down` |
-| Retirer Pong de Caddy | `sudo rm /srv/fireline/edge/sites/pong.caddy` puis `caddy reload` (étape 4) |
+| Retirer Pong de Caddy | `sudo rm /srv/proxy/sites/pong.caddy` puis `caddy reload` (étape 4) |
 
 ## Si le certificat n'arrive pas
 

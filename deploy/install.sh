@@ -31,10 +31,11 @@ else
 fi
 
 step "Caddy : publication de https://$DOMAIN"
-SITES="$(docker inspect edge-caddy-1 --format '{{range .Mounts}}{{if eq .Destination "/etc/caddy/sites"}}{{.Source}}{{end}}{{end}}')"
+CADDY="${CADDY_CONTAINER:-proxy-caddy-1}"   # Caddy commun du VPS (/srv/proxy)
+SITES="$(docker inspect "$CADDY" --format '{{range .Mounts}}{{if eq .Destination "/etc/caddy/sites"}}{{.Source}}{{end}}{{end}}')"
 [ -d "$SITES" ] || { echo "Dossier sites/ de Caddy introuvable." >&2; exit 1; }
 sed "s/^pong\.[^ ]* {/$DOMAIN {/" deploy/pong.caddy > "$SITES/pong.caddy"
-docker exec edge-caddy-1 caddy reload --config /etc/caddy/Caddyfile
+docker exec "$CADDY" caddy reload --config /etc/caddy/Caddyfile
 curl -s -o /dev/null --max-time 20 "https://$DOMAIN" || true   # déclenche la demande de certificat
 
 step "Comptes MQTT"
@@ -55,7 +56,7 @@ fi
 step "Certificat TLS pour Mosquitto"
 for i in $(seq 1 30); do
   if ./deploy/sync-mqtt-cert.sh 2>/dev/null; then break; fi
-  [ "$i" = 30 ] && { echo "Caddy n'a pas encore le certificat : voir docker logs edge-caddy-1" >&2; exit 1; }
+  [ "$i" = 30 ] && { echo "Caddy n'a pas encore le certificat : voir docker logs $CADDY" >&2; exit 1; }
   sleep 4
 done
 # Droits d'accès MQTT : copiés à côté des mots de passe, lisibles par Mosquitto seul.
