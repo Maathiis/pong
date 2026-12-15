@@ -13,6 +13,7 @@ Module IoT, MBA 2e année. Mathis : appli mobile et API. Nathan : la borne (ESP3
 | `docker-compose.yml` | Postgres, Mosquitto (broker MQTT) et l'API |
 | `api/` | API Nest.js + Drizzle : comptes, parties, stats, classement, pont MQTT ↔ appli |
 | `app/` | Appli Expo (React Native), D.A. « Pixel soleil » |
+| `.github/workflows/ci.yml` | Intégration continue : ESLint, types, tests, sécurité, APK |
 | `docs/CONTRAT-BORNE.md` | **Pour Nathan** : tout ce que la borne doit envoyer et recevoir |
 | `docs/DEPLOIEMENT.md` | Mise en ligne sur le VPS (https://pong.164-132-199-27.sslip.io) |
 | `docker-compose.prod.yml`, `deploy/` | Config de production : Mosquitto sécurisé (TLS, comptes, droits), Caddy, scripts |
@@ -97,13 +98,37 @@ lance toute seule et ton téléphone devient la manette du joueur 2. « Reset (a
 « Couper le Wi-Fi » simule une panne de la borne (le broker publie son Last Will), « Reset » envoie un `abort`.
 Pendant une partie, la borne virtuelle continue en local et renvoie ses buts au rebranchement, comme l'ESP32.
 
+## Tests et intégration continue
+
+```bash
+cd api
+npm run lint && npm run typecheck
+npm run test:unit   # règles simples, sans Docker
+npm test            # tout : lance une base et un broker jetables (Docker), puis les supprime
+```
+
+Les tests de bout en bout démarrent la vraie API et simulent la borne (MQTT) et deux téléphones (Socket.IO) :
+partie complète, doublons de buts, manette, borne débranchée, **broker coupé**, accès refusés. Le broker de test
+utilise le même fichier de droits que la production (`deploy/mosquitto/acl`).
+
+À chaque push, GitHub Actions lance ESLint, les types, ces tests, la recherche de secrets dans git et `npm audit` ;
+sur `main`, il construit ensuite l'APK (onglet Actions → artefact `pong-apk`) et vérifie qu'il ne demande pas le micro.
+Le déploiement reste manuel (`deploy/push.sh`) : la clé SSH du VPS n'est pas confiée à GitHub.
+
 ## Choix techniques
 
-- **MQTT** entre la borne et le serveur : c'est le standard pour l'ESP32 (PubSubClient), et le Last Will
+- **MQTT** entre la borne et le serveur : c'est un standard de l'IoT (bibliothèque arduino-mqtt sur l'ESP32), et le Last Will
   permet de savoir tout de suite quand une borne tombe.
 - **QR code dynamique sur la matrice** pour rejoindre une partie : le code change à chaque joueur, après chaque
   partie et toutes les 5 minutes, donc il faut être devant la borne pour jouer (une photo ou un badge copié ne
   servent à rien). Marche sur iPhone et Android, dans Expo Go, sans matériel en plus.
+- **Broker en panne ≠ borne hors ligne** : sans broker, le statut des bornes n'est plus fiable. L'API surveille sa
+  propre connexion MQTT, l'annonce aux applis (`broker:status`, bandeau dédié) et dans `/api/health`, et refuse de
+  lancer une partie tant que le broker n'est pas revenu.
+  Une partie déjà lancée n'est pas perdue : la borne la finit seule et renvoie ses buts au retour du broker, qui les
+  garde pour l'API tant qu'elle n'est pas reconnectée (session MQTT persistante).
+  La borne, elle, sait jouer seule : l'onglet MATCH remplace alors le scan par « Joue sans réseau » (1 joueur contre
+  le bot, 7 points, rien n'est enregistré), et le scan revient tout seul avec le broker. Captures : `docs/preuves/`.
 - **Le serveur fait foi pour le score** : la borne envoie les buts, le serveur compte, décide de la fin et
   calcule les stats (buts d'affilée, échange le plus long…).
 - Les parties ouvertes sont fermées si l'API redémarre. Si la borne passe hors ligne, une salle d'attente est
@@ -125,6 +150,5 @@ Pendant une partie, la borne virtuelle continue en local et renvoie ses buts au 
 
 ## Ce qui n'est pas encore fait
 
-- Les réglages « Alertes » et « Sons rétro » sont enregistrés sur le compte, mais aucune notification push
-  ni aucun son n'est encore branché.
+- Pas de notifications push : les alertes (bannière, vibration, son) n'arrivent que si l'appli est ouverte.
 - Le `docker-compose.yml` local n'a ni HTTPS ni authentification MQTT ; la version en ligne (`docker-compose.prod.yml`) a les deux.

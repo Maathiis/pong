@@ -9,9 +9,10 @@ Le contrat MQTT est partagé avec Nathan : toute modification doit être report�
 - `api/` : Nest.js 12 (ESM : imports relatifs en `.js`), Drizzle ORM + Postgres, Socket.IO, mqtt.js.
   - `src/matches/matches.service.ts` porte toute la logique de partie (états WAITING → COUNTDOWN → LIVE → FINISHED / INTERRUPTED / CANCELLED).
   - Schéma dans `src/db/schema.ts` ; après une modification : `npm run db:generate` (crée la migration SQL dans `drizzle/`).
+  - Vérifier avec `npm run lint`, `npm run typecheck` et `npm test` (Docker requis : base et broker jetables).
 - `app/` : Expo SDK 58, Expo Router (`src/app/`), voir aussi `app/AGENTS.md`.
   - Installer les paquets avec `npx expo install`, garder la compatibilité Expo Go.
-  - Vérifier avec `npx tsc --noEmit`.
+  - Vérifier avec `npm run lint` et `npm run typecheck`.
 - Textes de l'interface en français.
 
 ## Direction artistique « Pixel soleil »

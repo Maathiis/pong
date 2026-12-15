@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 /** Renvoie Date.now(), rafraîchi toutes les `intervalMs` tant que `active` est vrai. */
 export function useNow(active = true, intervalMs = 250) {
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(Date.now);
   useEffect(() => {
     if (!active) return;
     setNow(Date.now());

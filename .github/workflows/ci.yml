@@ -1,0 +1,122 @@
+# Intégration continue : à chaque push et pull request.
+#
+#   code (ESLint + types) ─┐
+#   tests de l'API ────────┼─→ APK Android (sur main)
+#   sécurité ──────────────┘
+#
+# Le déploiement sur le VPS reste volontairement manuel (deploy/push.sh) : la clé SSH du serveur
+# n'est pas confiée à GitHub, donc un compte GitHub piraté ne donne pas accès au serveur.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Les actions sont figées par leur empreinte : un tag peut être déplacé, pas un commit.
+jobs:
+  code:
+    name: Code (${{ matrix.dossier }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dossier: [api, app]
+    defaults:
+      run:
+        working-directory: ${{ matrix.dossier }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22 # comme l'image Docker de l'API
+          cache: npm
+          cache-dependency-path: ${{ matrix.dossier }}/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build --if-present
+
+  tests:
+    name: Tests de l'API
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
+      # Lance lui-même Postgres et Mosquitto (api/test/docker-compose.yml)
+      - run: npm test
+
+  securite:
+    name: Sécurité
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # tout l'historique : un secret effacé ensuite reste lisible dans git
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Aucun secret dans git
+        run: docker run --rm -v "$PWD:/depot:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git /depot --redact --no-banner
+      - name: Failles connues des dépendances de l'API
+        if: always()
+        run: npm audit --omit=dev --audit-level=high
+        working-directory: api
+      - name: Failles connues des dépendances de l'appli
+        if: always()
+        run: npm audit --omit=dev --audit-level=high
+        working-directory: app
+
+  apk:
+    name: APK Android
+    needs: [code, tests, securite]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    env:
+      EXPO_PUBLIC_API_URL: https://pong.164-132-199-27.sslip.io
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+      - run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+        working-directory: app/android
+      - name: Vérifier que l'appli ne demande pas le micro
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2"
+          "$aapt2" dump permissions "$apk" | tee permissions.txt
+          ! grep -q RECORD_AUDIO permissions.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pong-apk
+          path: app/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30

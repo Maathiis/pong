@@ -1,0 +1,40 @@
+# Banc de test jetable (en local et dans la CI) : rien n'est conservé, ports différents du projet local.
+# Le broker utilise le VRAI fichier de droits de la production (deploy/mosquitto/acl) : les tests le vérifient.
+# Les mots de passe ci-dessous ne servent qu'à ce banc.
+name: pong-test
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: pong
+      POSTGRES_PASSWORD: pong
+      POSTGRES_DB: pong
+    ports:
+      - '127.0.0.1:55432:5432'
+    tmpfs: /var/lib/postgresql/data
+    healthcheck:
+      # -h 127.0.0.1 : pendant l'initialisation, Postgres ne répond que par le socket local
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'pong', '-d', 'pong']
+      interval: 1s
+      retries: 30
+
+  mqtt:
+    image: eclipse-mosquitto:2
+    user: '1883:1883'
+    ports:
+      - '127.0.0.1:11883:1883'
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ../../deploy/mosquitto/acl:/mosquitto/config/acl:ro
+    command:
+      - sh
+      - -c
+      - |
+        mosquitto_passwd -c -b /tmp/passwd pong-api test-api
+        mosquitto_passwd -b /tmp/passwd borne-01 test-borne-01
+        mosquitto_passwd -b /tmp/passwd borne-02 test-borne-02
+        exec mosquitto -c /mosquitto/config/mosquitto.conf
+    healthcheck:
+      test: ['CMD', 'mosquitto_pub', '-u', 'pong-api', '-P', 'test-api', '-t', 'pong/test', '-m', 'ok']
+      interval: 1s
+      retries: 30

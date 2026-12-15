@@ -59,10 +59,10 @@ export class UsersService {
     const results = rows.map((m) => {
       const side: Side = m.leftUserId === user.id ? 'left' : 'right';
       const opponentId = side === 'left' ? m.rightUserId : m.leftUserId;
-      const result = m.status !== 'FINISHED' ? null : m.winnerSide === side ? 'V' : 'D';
+      const result: 'V' | 'D' | null = m.status !== 'FINISHED' ? null : m.winnerSide === side ? 'V' : 'D';
       return {
         id: m.id,
-        result: result as 'V' | 'D' | null,
+        result,
         status: m.status,
         me: user.pseudo,
         opponent: m.vsBot ? BOT_PSEUDO : (opponents.find((o) => o.id === opponentId)?.pseudo ?? 'ANCIEN'),
