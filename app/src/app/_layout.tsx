@@ -35,6 +35,7 @@ function RootStack() {
         <Stack.Screen name="login" />
       </Stack.Protected>
       <Stack.Screen name="scores" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="donnees" options={{ presentation: 'modal' }} />
     </Stack>
   );
 }

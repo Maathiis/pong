@@ -107,30 +107,39 @@ export default function Login() {
           />
 
           {signup && (
-            <Pressable
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: consent }}
-              onPress={() => setConsent(!consent)}
-              style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}
-            >
-              <View
-                style={{
-                  width: 24,
-                  height: 24,
-                  borderWidth: 3,
-                  borderColor: colors.ink,
-                  backgroundColor: consent ? colors.orange : colors.white,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
+            <>
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: consent }}
+                onPress={() => setConsent(!consent)}
+                style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}
               >
-                {consent && <View style={{ width: 8, height: 8, backgroundColor: colors.ink }} />}
-              </View>
-              <T size={20} style={{ flex: 1 }}>
-                J'accepte que mon pseudo et mon score soient visibles publiquement (RGPD). Je peux supprimer mon compte à
-                tout moment.
-              </T>
-            </Pressable>
+                <View
+                  style={{
+                    width: 24,
+                    height: 24,
+                    borderWidth: 3,
+                    borderColor: colors.ink,
+                    backgroundColor: consent ? colors.orange : colors.white,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {consent && <View style={{ width: 8, height: 8, backgroundColor: colors.ink }} />}
+                </View>
+                <T size={20} style={{ flex: 1 }}>
+                  J'accepte que mon pseudo et mon score soient visibles publiquement (RGPD). Je peux supprimer mon compte à
+                  tout moment.
+                </T>
+              </Pressable>
+              <Link href="/donnees" asChild>
+                <Pressable accessibilityRole="link" hitSlop={8} style={{ alignSelf: 'flex-start', marginLeft: 36 }}>
+                  <P size={9} style={{ textDecorationLine: 'underline' }}>
+                    CE QU’ON FAIT DE TES DONNÉES &gt;
+                  </P>
+                </Pressable>
+              </Link>
+            </>
           )}
 
           <ErrorText>{error}</ErrorText>

@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { Button, Card, ErrorText, Header, P, T, Toggle } from '@/components/ui';
@@ -81,7 +82,7 @@ export default function Reglages() {
           <View style={{ gap: 4, flex: 1 }}>
             <P size={14}>{user.pseudo}</P>
             <T size={20} color={colors.inkSoft}>
-              Seuls ton pseudo et ton mot de passe sont enregistrés.
+              Un pseudo et un mot de passe, pas d’e-mail.
             </T>
           </View>
         </Card>
@@ -143,8 +144,11 @@ export default function Reglages() {
         </Section>
 
         <Section title="APPLI">
-          <Line label="Sons rétro" last={!__DEV__}>
+          <Line label="Sons rétro">
             <Toggle label="Sons rétro" value={s.retroSounds} onChange={(v) => toggle('retroSounds', v)} />
+          </Line>
+          <Line label="Tes données (RGPD)" last={!__DEV__} onPress={() => router.push('/donnees')}>
+            <P size={11}>&gt;</P>
           </Line>
           {/* Réservé au développement (dossier sécurité, R6) : dans l'appli de démonstration, le jeton ne doit
               pouvoir partir que vers le serveur officiel, pas vers une adresse saisie à la main. */}
