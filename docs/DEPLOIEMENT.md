@@ -120,7 +120,7 @@ docker compose -f docker-compose.prod.yml up -d --build
 docker compose -f docker-compose.prod.yml logs -f api   # attendre « API prête » et « Connecté au broker »
 ```
 
-Vérification depuis n'importe où : `curl https://pong.164-132-199-27.sslip.io/api/health` → `{"ok":true}`.
+Vérification depuis n'importe où : `curl https://pong.164-132-199-27.sslip.io/api/health` → `{"ok":true,"broker":"up"}`.
 
 ## Tester avec la borne virtuelle
 
@@ -215,5 +215,6 @@ root dans son conteneur, connexions limitées (10 par minute et par IP, pseudo b
 
 On garde `sslip.io` pour la démo (décision du 26/11) : c'est un service DNS tiers gratuit, sans garantie.
 La veille, vérifier depuis le partage de connexion qui servira le jour J :
-`curl https://pong.164-132-199-27.sslip.io/api/health` doit répondre `{"ok":true}`, et la borne doit passer « en ligne ».
+`curl https://pong.164-132-199-27.sslip.io/api/health` doit répondre `{"ok":true,"broker":"up"}`, et la borne doit passer « en ligne ».
+Si `broker` vaut `down`, l'API tourne mais Mosquitto est arrêté ou injoignable (voir ses logs) : ce n'est pas la borne.
 Prévoir un second téléphone pour le partage de connexion, en secours.

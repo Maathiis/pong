@@ -12,6 +12,7 @@ import type { Alert, Match } from './types';
 /**
  * Connexion temps réel avec l'API (Socket.IO) + état de la partie du joueur.
  * - `match` : la partie en cours, ou la dernière terminée tant que le joueur n'a pas fermé l'écran de fin.
+ * - `broker` : faux quand l'API a perdu le broker MQTT (aucune borne joignable, même si elles sont allumées).
  * - `bornes` : statut en ligne / hors ligne de chaque borne connue.
  * - `alert` : dernière alerte reçue (seuil de vitesse, balle de match, borne hors ligne), affichée en bannière.
  * - `connected` : faux pendant une coupure réseau ; la reconnexion est automatique.
@@ -21,6 +22,7 @@ import type { Alert, Match } from './types';
  */
 interface LiveState {
   connected: boolean;
+  broker: boolean;
   match: Match | null;
   bornes: Record<string, boolean>;
   alert: Alert | null;
@@ -51,6 +53,7 @@ export function isManette(m: Match | null, userId: string | undefined) {
 export function LiveProvider({ children }: { children: ReactNode }) {
   const { token, user } = useAuth();
   const [connected, setConnected] = useState(false);
+  const [broker, setBroker] = useState(true); // supposé en marche tant que l'API n'a rien dit
   const [match, setMatch] = useState<Match | null>(null);
   const [bornes, setBornes] = useState<Record<string, boolean>>({});
   const [alert, setAlert] = useState<Alert | null>(null);
@@ -118,6 +121,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       setMatch(m);
     });
     socket.on('match:left', ({ id }: { id: string }) => setMatch((prev) => (prev?.id === id ? null : prev)));
+    socket.on('broker:status', ({ online }: { online: boolean }) => setBroker(online));
     socket.on('borne:status', (b: { id: string; online: boolean }) =>
       setBornes((prev) => ({ ...prev, [b.id]: b.online })),
     );
@@ -191,6 +195,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const value = useMemo<LiveState>(
     () => ({
       connected,
+      broker,
       match,
       bornes,
       alert,
@@ -220,7 +225,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       dismissAlert: () => setAlert(null),
       refresh,
     }),
-    [connected, match, bornes, alert, refresh, sendPad, padLatency, manette],
+    [connected, broker, match, bornes, alert, refresh, sendPad, padLatency, manette],
   );
 
   return <LiveContext.Provider value={value}>{children}</LiveContext.Provider>;

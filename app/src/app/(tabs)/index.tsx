@@ -2,7 +2,7 @@ import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Cloud, ErrorText, P, Row, ShadowTitle, StatTile, StatusDot, T } from '@/components/ui';
+import { Button, Cloud, ErrorText, P, Row, ShadowTitle, StatTile, StatusDot, T } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useLive } from '@/lib/live';
@@ -14,7 +14,7 @@ const RESULT_BG = { V: colors.lime, D: colors.pink } as const;
 export default function Home() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { connected, bornes } = useLive();
+  const { connected, broker, bornes, match } = useLive();
   const [stats, setStats] = useState<Stats | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -38,9 +38,11 @@ export default function Home() {
   const onlineCount = Object.values(bornes).filter(Boolean).length;
   const status = !connected
     ? 'Serveur injoignable'
-    : onlineCount === 0
-      ? 'Aucune borne en ligne · connecté'
-      : `${onlineCount > 1 ? `${onlineCount} bornes` : 'Borne'} en ligne · connecté`;
+    : !broker
+      ? 'Broker en panne · serveur connecté'
+      : onlineCount === 0
+        ? 'Aucune borne en ligne · connecté'
+        : `${onlineCount > 1 ? `${onlineCount} bornes` : 'Borne'} en ligne · connecté`;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.cream }}>
@@ -156,7 +158,10 @@ export default function Home() {
           ))}
         </View>
 
-        <StatusDot ok={connected && onlineCount > 0}>{status}</StatusDot>
+        <StatusDot ok={connected && broker && onlineCount > 0}>{status}</StatusDot>
+        {connected && !broker && !match && (
+          <Button label="JOUER SANS RÉSEAU" size={11} height={52} onPress={() => router.navigate('/match')} />
+        )}
       </ScrollView>
     </View>
   );

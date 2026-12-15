@@ -12,7 +12,7 @@ import { mmss, speedLabel, useNow } from '@/lib/useNow';
 export function MatchLive({ match }: { match: Match }) {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { requestEnd } = useLive();
+  const { requestEnd, connected, broker } = useLive();
   const now = useNow(true, 1000);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +51,18 @@ export function MatchLive({ match }: { match: Match }) {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 20, paddingTop: match.matchPoint ? 36 : 16, gap: 14 }}>
+        {connected && !broker && (
+          <View
+            accessibilityRole="alert"
+            style={{ backgroundColor: colors.apricot, borderWidth: 4, borderColor: colors.ink, padding: 12, gap: 6 }}
+          >
+            <P size={9}>FINIS TA PARTIE SUR LA BORNE</P>
+            <T size={20}>
+              Le score s&apos;enregistrera au retour du broker. En attendant, rejoue contre le bot : appuie sur un bouton de la
+              borne.
+            </T>
+          </View>
+        )}
         <Row>
           <StatTile label="VITESSE BALLE MAX" value={speedLabel(match.stats.maxSpeed)} color={colors.statSpeed} />
           <StatTile label="BUTS D'AFFILÉE MAX" value={match.stats.maxStreak} color={colors.statStreak} />

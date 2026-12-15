@@ -1,12 +1,16 @@
 import { Body, Controller, Delete, Get, HttpCode, Patch, UseGuards } from '@nestjs/common';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard.js';
 import type { User } from '../db/schema.js';
+import { MqttService } from '../mqtt/mqtt.service.js';
 import { SettingsDto } from './settings.dto.js';
 import { UsersService } from './users.service.js';
 
 @Controller()
 export class UsersController {
-  constructor(private readonly users: UsersService) {}
+  constructor(
+    private readonly users: UsersService,
+    private readonly mqtt: MqttService,
+  ) {}
 
   @Get('me')
   @UseGuards(AuthGuard)
@@ -40,6 +44,7 @@ export class UsersController {
 
   @Get('health')
   health() {
-    return { ok: true };
+    // `ok` = l'API répond. Une panne du broker est signalée à part : redémarrer l'API n'y changerait rien.
+    return { ok: true, broker: this.mqtt.connected ? 'up' : 'down' };
   }
 }

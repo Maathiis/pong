@@ -7,6 +7,7 @@ import {
   Logger,
   NotFoundException,
   OnModuleInit,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { and, desc, eq, inArray, or } from 'drizzle-orm';
 import { randomInt } from 'node:crypto';
@@ -245,6 +246,11 @@ export class MatchesService implements OnModuleInit {
    * Personne ne se fait lancer une partie dessus alors qu'il n'est pas devant sa raquette.
    */
   async start(user: User, matchId: string) {
+    // Sans broker, la borne ne recevrait pas le départ : mieux vaut refuser que lancer une partie fantôme.
+    if (!this.mqtt.connected)
+      throw new ServiceUnavailableException(
+        'Le broker est en panne, la borne ne peut pas recevoir le départ. Réessaie dans un instant.',
+      );
     const match = await this.getOwn(user, matchId);
     return this.lock(match.borneId, async () => {
       const fresh = await this.getOwn(user, matchId);

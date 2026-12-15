@@ -10,12 +10,14 @@ import {
 import type { Server, Socket } from 'socket.io';
 import { AuthService } from '../auth/auth.service.js';
 import { corsOrigin } from '../cors.js';
+import { MqttService } from '../mqtt/mqtt.service.js';
 
 /**
  * Temps réel vers l'appli (Socket.IO).
  * Chaque appli connectée rejoint la room `user:<id>` ; le serveur y pousse :
  *  - `match:update` : l'état complet de la partie en cours du joueur
  *  - `borne:status` : { id, online } (diffusé à tout le monde)
+ *  - `broker:status` : { online } à la connexion puis à chaque changement (broker en panne ≠ borne hors ligne)
  *  - `pad:ack` : { n } quand la borne a reçu la commande de manette n (mesure de latence)
  * Et reçoit de l'appli :
  *  - `pad` : { dir: -1 | 0 | 1, n } (manette du téléphone, relayée à la borne par MatchesService)
@@ -28,7 +30,12 @@ export class RealtimeGateway implements OnGatewayConnection {
   /** Branché par MatchesService (évite une dépendance circulaire entre les deux). */
   private padHandler?: (userId: string, dir: number, n: number) => void;
 
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly mqtt: MqttService,
+  ) {
+    this.mqtt.onBroker((online) => this.broadcast('broker:status', { online }));
+  }
 
   onPad(handler: (userId: string, dir: number, n: number) => void) {
     this.padHandler = handler;
@@ -58,6 +65,7 @@ export class RealtimeGateway implements OnGatewayConnection {
     }
     (socket.data as { userId?: string }).userId = user.id;
     await socket.join(`user:${user.id}`);
+    socket.emit('broker:status', { online: this.mqtt.connected });
     this.logger.debug(`${user.pseudo} connecté`);
   }
 

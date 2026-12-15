@@ -5,6 +5,7 @@ import mqtt, { type MqttClient } from 'mqtt';
 export const TOPIC_ROOT = 'pong/bornes';
 
 export type BorneStatusHandler = (borneId: string, online: boolean) => unknown;
+export type BrokerHandler = (online: boolean) => unknown;
 export type BorneEventHandler = (borneId: string, event: Record<string, unknown>) => unknown;
 
 @Injectable()
@@ -13,12 +14,20 @@ export class MqttService implements OnModuleInit, OnModuleDestroy {
   private client: MqttClient;
   private readonly statusHandlers: BorneStatusHandler[] = [];
   private readonly eventHandlers: BorneEventHandler[] = [];
+  private readonly brokerHandlers: BrokerHandler[] = [];
+  /** null tant que la première tentative de connexion n'a pas abouti ou échoué. */
+  private brokerOnline: boolean | null = null;
 
   onModuleInit() {
     const url = process.env.MQTT_URL ?? 'mqtt://localhost:1883';
     this.client = mqtt.connect(url, {
-      clientId: `pong-api-${process.pid}`,
+      // Session persistante (identifiant fixe + clean: false) : le broker garde les buts reçus pendant que l'API
+      // est absente. Sinon, après une panne, une borne reconnectée avant l'API renverrait ses buts dans le vide.
+      clientId: 'pong-api',
+      clean: false,
       reconnectPeriod: 2000,
+      // Un broker figé (sans fermeture TCP) est ainsi repéré en moins de 30 s au lieu de 90 s.
+      keepalive: 15,
       // Pas de file d'attente pour le QoS 0 (commandes de manette) : pendant une coupure avec le broker,
       // elles seraient toutes envoyées d'un coup à la reconnexion, et la raquette bougerait toute seule.
       queueQoSZero: false,
@@ -29,13 +38,26 @@ export class MqttService implements OnModuleInit, OnModuleDestroy {
     this.client.on('connect', () => {
       this.logger.log(`Connecté au broker ${url}`);
       this.client.subscribe([`${TOPIC_ROOT}/+/status`, `${TOPIC_ROOT}/+/events`], { qos: 1 });
+      this.setBroker(true);
     });
+    // Émis à la coupure, puis à chaque tentative ratée : setBroker ne retient que les changements.
+    this.client.on('close', this.onClose);
     this.client.on('error', (err) => this.logger.warn(`Erreur MQTT : ${err.message}`));
     this.client.on('message', (topic, payload) => void this.dispatch(topic, payload.toString()));
   }
 
   async onModuleDestroy() {
+    this.client?.off('close', this.onClose); // arrêt voulu : ce n'est pas une panne
     await this.client?.endAsync();
+  }
+
+  /** Vrai si l'API est reliée au broker. Sans lui, le statut « en ligne » des bornes n'est plus fiable. */
+  get connected() {
+    return this.brokerOnline === true;
+  }
+
+  onBroker(handler: BrokerHandler) {
+    this.brokerHandlers.push(handler);
   }
 
   onStatus(handler: BorneStatusHandler) {
@@ -49,6 +71,15 @@ export class MqttService implements OnModuleInit, OnModuleDestroy {
   /** Envoie une commande à une borne (topic pong/bornes/<id>/commands). */
   command(borneId: string, message: Record<string, unknown>, qos: 0 | 1 = 1) {
     this.client.publish(`${TOPIC_ROOT}/${borneId}/commands`, JSON.stringify(message), { qos });
+  }
+
+  private readonly onClose = () => this.setBroker(false);
+
+  private setBroker(online: boolean) {
+    if (this.brokerOnline === online) return;
+    this.brokerOnline = online;
+    if (!online) this.logger.warn('Broker en panne ou injoignable, nouvelle tentative toutes les 2 s');
+    for (const handler of this.brokerHandlers) handler(online);
   }
 
   private async dispatch(topic: string, payload: string) {
