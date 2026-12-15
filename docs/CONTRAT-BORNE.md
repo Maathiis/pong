@@ -252,4 +252,4 @@ Le score bouge dans l'appli des deux joueurs à chaque message.
 La borne virtuelle (`outils/borne-virtuelle/index.html`) implémente tout ce contrat dans un navigateur :
 c'est la référence à comparer en cas de doute sur un message.
 
-Un exemple de croquis Arduino qui implémente ce contrat se trouve dans `firmware-exemple/borne_mqtt/`.
+Le firmware de la borne, qui implémente ce contrat, se trouve dans `firmware/borne/`.

@@ -60,6 +60,18 @@ services:
           - pong-api # nom utilisé par Caddy : reverse_proxy pong-api:3000
     restart: unless-stopped
 
+  # Firmware signé de la borne (OTA) : fichiers statiques, lecture seule. Voir firmware/borne/outils-ota/LISEZMOI.md
+  firmware:
+    image: caddy:2-alpine
+    command: caddy file-server --root /srv --listen :8080
+    volumes:
+      - /srv/pong-firmware:/srv:ro # hors de /srv/pong : push.sh (rsync --delete) ne l'efface pas
+    networks:
+      edge:
+        aliases:
+          - pong-firmware # Caddy : https://<domaine>/firmware/ → pong-firmware:8080
+    restart: unless-stopped
+
 networks:
   edge:
     external: true

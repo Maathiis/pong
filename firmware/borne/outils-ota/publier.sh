@@ -8,11 +8,11 @@
 # =============================================================================
 set -euo pipefail
 cd "$(dirname "$0")"
-HOTE="${PONG_VPS:-ubuntu@vps-fbac818c.vps.ovh.net}"
+# Compte réservé à l'OTA : il n'écrit que dans /srv/pong-firmware (pas de sudo, pas d'accès au reste du VPS)
+HOTE="${PONG_VPS:-pong-ota@vps-fbac818c.vps.ovh.net}"
 [ -f a-publier/manifest.json ] || { echo "Rien à publier : lance d'abord ./signer.sh"; exit 1; }
 VERSION=$(sed -n 's/.*"version": *\([0-9]*\).*/\1/p' a-publier/manifest.json)
 BIN="a-publier/borne-$VERSION.bin"
-ssh "$HOTE" 'sudo mkdir -p /srv/pong-firmware && sudo chown "$USER": /srv/pong-firmware'
 scp "$BIN" "$HOTE:/srv/pong-firmware/"
 scp a-publier/manifest.json "$HOTE:/srv/pong-firmware/manifest.json.tmp"
 ssh "$HOTE" 'mv /srv/pong-firmware/manifest.json.tmp /srv/pong-firmware/manifest.json'

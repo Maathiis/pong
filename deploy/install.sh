@@ -38,6 +38,12 @@ sed "s/^pong\.[^ ]* {/$DOMAIN {/" deploy/pong.caddy > "$SITES/pong.caddy"
 docker exec "$CADDY" caddy reload --config /etc/caddy/Caddyfile
 curl -s -o /dev/null --max-time 20 "https://$DOMAIN" || true   # déclenche la demande de certificat
 
+step "Dossier du firmware (OTA)"
+# Compte qui dépose les mises à jour de la borne : sans sudo ni docker, il n'écrit que dans /srv/pong-firmware.
+id pong-ota >/dev/null 2>&1 || useradd --create-home --shell /bin/bash pong-ota
+install -d -o pong-ota -g pong-ota -m 755 /srv/pong-firmware
+echo "OK (clés SSH autorisées : /home/pong-ota/.ssh/authorized_keys)."
+
 step "Comptes MQTT"
 mkdir -p "$SECRETS"
 has_user() { [ -f "$SECRETS/passwd" ] && grep -q "^$1:" "$SECRETS/passwd"; }

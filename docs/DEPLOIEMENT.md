@@ -169,8 +169,27 @@ Les migrations de base s'appliquent toutes seules au démarrage de l'API.
 | Logs de l'API / du broker | `docker compose -f docker-compose.prod.yml logs -f api` (ou `mqtt`) |
 | Sauvegarder la base | `sudo ./deploy/sauvegarde.sh` (aussi chaque nuit à 3 h 40 et avant chaque déploiement) |
 | Restaurer une sauvegarde | `gunzip -c /srv/pong-sauvegardes/pong-….sql.gz \| docker compose -f docker-compose.prod.yml exec -T db psql -U pong pong` |
+| Voir le firmware publié (OTA) | `cat /srv/pong-firmware/manifest.json` (servi sous `/firmware/`) |
 | Tout arrêter (données gardées) | `docker compose -f docker-compose.prod.yml down` |
 | Retirer Pong de Caddy | `sudo rm /srv/proxy/sites/pong.caddy` puis `caddy reload` (étape 4) |
+
+## Mises à jour de la borne (OTA)
+
+Nathan dépose le firmware signé dans `/srv/pong-firmware` avec `firmware/borne/outils-ota/publier.sh` ; le service
+`firmware` le sert en lecture seule sous `https://pong.164-132-199-27.sslip.io/firmware/`.
+
+Il se connecte avec le compte `pong-ota`, créé par `install.sh` : pas de `sudo`, pas de Docker, écriture dans ce seul
+dossier. Le compte `ubuntu`, lui, a tous les droits sur le VPS (et ses autres projets) : on ne le partage pas.
+
+Autoriser une clé SSH (une ligne par personne, `restrict` interdit le terminal interactif et les tunnels) :
+
+```bash
+sudo install -d -o pong-ota -g pong-ota -m 700 /home/pong-ota/.ssh
+echo 'restrict ssh-ed25519 AAAA… nom@machine' | sudo tee -a /home/pong-ota/.ssh/authorized_keys
+sudo chown pong-ota: /home/pong-ota/.ssh/authorized_keys && sudo chmod 600 /home/pong-ota/.ssh/authorized_keys
+```
+
+Retirer l'accès : supprimer la ligne dans ce fichier.
 
 ## Si le certificat n'arrive pas
 

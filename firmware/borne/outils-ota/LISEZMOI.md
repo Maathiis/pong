@@ -25,7 +25,7 @@ installer un firmware que Nathan n'a pas signé. TLS protège en plus le transpo
    (par exemple *Default 4MB with spiffs* ou *Minimal SPIFFS (1.9MB APP with OTA)*).
    Si le croquis dépasse 1,2 Mo, choisis *Minimal SPIFFS*.
 3. **Premier flash en USB** avec la vraie clé publique. Les mises à jour suivantes passent par le réseau.
-4. **VPS (Mathis)** : servir `/srv/pong-firmware` sous `/firmware/`. Voir plus bas.
+4. **VPS (Mathis)** : fait, voir plus bas.
 
 ## À chaque mise à jour
 ```bash
@@ -38,27 +38,11 @@ cd firmware/borne/outils-ota
 ```
 Le moniteur série affiche `[borne] firmware version 2` au redémarrage.
 
-## Côté VPS (à ajouter par Mathis)
-Dans `docker-compose.prod.yml`, ajouter un service qui ne sert que ces fichiers, en lecture seule :
-```yaml
-  firmware:
-    image: caddy:2-alpine
-    command: caddy file-server --root /srv --listen :8080
-    volumes:
-      - /srv/pong-firmware:/srv:ro   # hors de /srv/pong : push.sh (rsync --delete) ne l'efface pas
-    networks:
-      edge:
-        aliases:
-          - pong-firmware
-    restart: unless-stopped
-```
-Dans `deploy/pong.caddy`, avant le `handle { reverse_proxy pong-api:3000 }` final :
-```
-	# Firmware de la borne (mise à jour OTA signée) : fichiers statiques, lecture seule
-	handle_path /firmware/* {
-		reverse_proxy pong-firmware:8080
-	}
-```
+## Côté VPS (en place depuis le 15/12)
+- Service `firmware` de `docker-compose.prod.yml` : Caddy sert `/srv/pong-firmware` en lecture seule.
+- Route `/firmware/*` dans `deploy/pong.caddy`.
+- Compte SSH `pong-ota`, utilisé par `publier.sh` : il n'écrit que dans `/srv/pong-firmware`, sans `sudo`.
+  Ajouter ou retirer une clé : `docs/DEPLOIEMENT.md`, « Mises à jour de la borne (OTA) ».
 
 ## Démo
 1. Montrer `FW_VERSION` (par exemple 2) et un petit changement visible.

@@ -18,7 +18,7 @@ Module IoT, MBA 2e année. Mathis : appli mobile et API. Nathan : la borne (ESP3
 | `docker-compose.prod.yml`, `deploy/` | Config de production : Mosquitto sécurisé (TLS, comptes, droits), Caddy, scripts |
 | `docs/qr-matrice-exemple.png` | Rendu attendu du QR code sur la matrice 24 × 24 de la borne |
 | `outils/borne-virtuelle/` | Borne simulée dans le navigateur (matrice 24 × 24, QR, raquettes) pour tester sans le matériel |
-| `firmware-exemple/` | Croquis Arduino qui implémente le contrat, à intégrer au firmware |
+| `firmware/borne/` | Firmware de la borne (Arduino, ESP32), avec mise à jour à distance signée (`outils-ota/`) |
 
 ## Lancer le back
 

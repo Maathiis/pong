@@ -14,6 +14,10 @@ pong.164-132-199-27.sslip.io {
 	handle /mqtt* {
 		reverse_proxy pong-mqtt:9001
 	}
+	# Firmware de la borne (mise à jour OTA signée) : fichiers statiques, lecture seule
+	handle_path /firmware/* {
+		reverse_proxy pong-firmware:8080
+	}
 	handle {
 		reverse_proxy pong-api:3000
 	}
