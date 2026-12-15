@@ -22,6 +22,13 @@ void otaJeuLibre(bool libre);        // true quand une mise à jour ne gênerait
 EtatOta otaEtat();                   // ce qu'il faut afficher (OTA_RIEN = rien)
 int otaPourcent();                   // progression du téléchargement, 0 à 100
 
+// Écrire en flash bloque brièvement les interruptions sur les DEUX cœurs : si ça
+// tombe pendant l'envoi des données aux LED, l'image est corrompue (LED au hasard).
+// Le jeu prend ce verrou autour de strip.show(), l'OTA autour de chaque écriture.
+void otaPreparer();                  // à appeler dans setup(), avant reseauDemarrer()
+void otaPrendreAffichage();
+void otaRendreAffichage();
+
 // --- côté réseau (cœur 0, tâche réseau)
 bool otaDoitVerifier();              // une vérification est due et le jeu est libre
 void otaExecuter();                  // vérifie, télécharge, installe, redémarre (bloquant)

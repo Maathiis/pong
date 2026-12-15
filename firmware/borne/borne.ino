@@ -52,7 +52,7 @@
 // le niveau ne change plus rien (l'USB ne peut pas fournir plus).
 const uint8_t NIVEAUX_QR[] = {8, 12, 16, 20, 25};
 const RGB COULEUR_QR = {255, 255, 255};
-const char* PSEUDO_LOCAL = "NATHAN";  // partie locale de secours (hors ligne)
+const char* PSEUDO_LOCAL = "J1";      // partie locale de secours (hors ligne)
 
 #define PIN_J1_HAUT 25
 #define PIN_J1_BAS  26
@@ -266,7 +266,9 @@ void afficher(uint8_t luminosite, float fondu) {
   for (int y = 0; y < H; y++)
     for (int x = 0; x < W; x++)
       strip.setPixelColor(carte[y][x], fb[y][x][0] * k, fb[y][x][1] * k, fb[y][x][2] * k);
+  otaPrendreAffichage();       // jamais pendant une écriture en flash (mise à jour OTA)
   strip.show();
+  otaRendreAffichage();
 }
 
 // ============================================================================= jeu
@@ -723,7 +725,13 @@ void setup() {
   Serial.printf("\n=== Borne Pong %s ===\n", BORNE_ID);
   strip.begin();
   construireCarte();
-  effacer(); afficher(LUM_NORMALE);
+  // Écran de démarrage : version du firmware (visible après une mise à jour OTA)
+  effacer();
+  texteCentre(4, "PONG", CYAN);
+  char v[8]; snprintf(v, sizeof v, "V%d", FW_VERSION);
+  texteCentre(13, v, VERT);
+  afficher(LUM_NORMALE);
+  delay(2000);
   pinMode(PIN_J1_HAUT, INPUT_PULLUP);
   pinMode(PIN_J1_BAS, INPUT_PULLUP);
   randomSeed(esp_random());
@@ -733,6 +741,7 @@ void setup() {
   qrNiveau = min<int>(prefs.getUChar("qrNiveau", 4), sizeof NIVEAUX_QR - 1);
   qrInverse = prefs.getBool("qrInverse", false);
   Serial.printf("[qr] luminosité %d/255, %s\n", NIVEAUX_QR[qrNiveau], qrInverse ? "inversé" : "normal (fond allumé)");
+  otaPreparer();
   reseauDemarrer();                       // tâche réseau sur le cœur 0
   changer(REPOS);
 }
@@ -797,7 +806,9 @@ void loop() {
         // QR du serveur ; si un joueur attend déjà, « NAT VS ??? » 2 s toutes les 8 s
         if (lobbyActif && (maintenant % 8000) >= 6000) ecranLobby(maintenant, lobG, lobD, lobbyPret);
         else { dessinerQR(); lum = NIVEAUX_QR[qrNiveau]; indicateur = false; qrAffiche = true; }
-      } else if (lobbyActif) {
+      } else if (lobbyActif && reseauEnLigne()) {
+        // Salle d'attente : seulement en ligne. Si le réseau tombe alors qu'un joueur
+        // attendait, on revient à l'écran d'attente, où un bouton lance la partie locale.
         ecranLobby(maintenant, lobG, lobD, lobbyPret);   // salle complète (ex. contre le bot)
       } else {
         ecranAttente(maintenant);
@@ -841,5 +852,9 @@ void loop() {
   if (indicateur) indicateurReseau(maintenant);
   const float fondu = (etape == REPOS && !qrValide) ? min(1.0f, ecoule / 400.0f) : 1.0f;
   budgetMa = qrAffiche ? BUDGET_QR_MA : BUDGET_MA;
+  // Pendant un téléchargement OTA : 10 images/s suffisent, la flash a la priorité
+  static uint32_t derniereImage = 0;
+  if (ota == OTA_TELECHARGE && maintenant - derniereImage < 100) return;
+  derniereImage = maintenant;
   afficher(lum, fondu);
 }

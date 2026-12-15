@@ -37,6 +37,7 @@ volatile EtatOta etat = OTA_RIEN;
 volatile int pourcent = 0;
 volatile uint32_t finEtat = 0;        // moment où l'état final (à jour, erreur) a été atteint
 volatile bool demande = true;         // true : vérification au démarrage
+SemaphoreHandle_t verrouFlash = nullptr;   // LED et flash ne travaillent jamais en même temps
 volatile bool jeuLibre = true;          // au démarrage, la borne est au repos
 uint32_t derniereVerif = 0;
 const uint32_t PERIODE_MS = 6UL * 3600 * 1000;   // toutes les 6 h au repos
@@ -55,6 +56,10 @@ bool hexa64(const char* s) {
 }  // namespace
 
 // ----------------------------------------------------------------------------- côté jeu
+void otaPreparer() { if (!verrouFlash) verrouFlash = xSemaphoreCreateMutex(); }
+void otaPrendreAffichage() { if (verrouFlash) xSemaphoreTake(verrouFlash, portMAX_DELAY); }
+void otaRendreAffichage() { if (verrouFlash) xSemaphoreGive(verrouFlash); }
+
 void otaDemanderVerif() { demande = true; }
 void otaJeuLibre(bool libre) { jeuLibre = libre; }
 int otaPourcent() { return pourcent; }
@@ -154,7 +159,7 @@ void otaExecuter() {
   mbedtls_md_setup(&md, mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), 0);
   mbedtls_md_starts(&md);
 
-    // auto : WiFiClient* avec le cœur ESP32 2.x, NetworkClient* avec le cœur 3.x
+  // auto : WiFiClient* avec le cœur ESP32 2.x, NetworkClient* avec le cœur 3.x
   auto* flux = http.getStreamPtr();
   static uint8_t tampon[2048];
   long recu = 0;
@@ -167,7 +172,10 @@ void otaExecuter() {
       if (n > taille - recu) n = taille - recu;
       n = flux->readBytes(tampon, n);
       if (n <= 0) continue;
-      if (Update.write(tampon, n) != (size_t)n) { ok = false; Serial.println("[ota] écriture en flash échouée"); break; }
+      otaPrendreAffichage();               // pas d'écriture en flash pendant un envoi aux LED
+      const size_t ecrit = Update.write(tampon, n);
+      otaRendreAffichage();
+      if (ecrit != (size_t)n) { ok = false; Serial.println("[ota] écriture en flash échouée"); break; }
       mbedtls_md_update(&md, tampon, n);
       recu += n;
       pourcent = (int)(recu * 100 / taille);
@@ -190,7 +198,10 @@ void otaExecuter() {
   if (!ok) { Update.abort(); prefs.end(); return fin(OTA_ERREUR, "mise à jour abandonnée, l'ancien firmware est gardé"); }
 
   // 5. Activation puis redémarrage
-  if (!Update.end(true)) { prefs.end(); Serial.printf("[ota] Update.end : %s\n", Update.errorString()); return fin(OTA_ERREUR, "activation impossible"); }
+  otaPrendreAffichage();
+  const bool active = Update.end(true);   // écrit aussi en flash
+  otaRendreAffichage();
+  if (!active) { prefs.end(); Serial.printf("[ota] Update.end : %s\n", Update.errorString()); return fin(OTA_ERREUR, "activation impossible"); }
   prefs.putLong("tentee", version);
   prefs.end();
   etat = OTA_REDEMARRE;
