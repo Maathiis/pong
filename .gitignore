@@ -12,3 +12,17 @@ app/ios/
 app/android/
 app/expo-env.d.ts
 deploy/mosquitto/secrets/
+
+# Firmware de la borne
+firmware/**/secrets.h
+firmware/**/build/
+firmware/**/outils-ota/a-publier/
+*.bin
+# Clés de signature OTA : la clé privée ne doit JAMAIS être dans le dépôt
+# (elle vit dans ~/.pong-ota/ sur le PC de Nathan ; ceci est un filet de sécurité)
+cle_privee*.pem
+*.key
+
+# Éditeurs (PhpStorm / JetBrains, VS Code)
+.idea/
+.vscode/

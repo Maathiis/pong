@@ -1,0 +1,5 @@
+# Ignorés dans ce dossier (complète le .gitignore à la racine du dépôt)
+secrets.h
+build/
+outils-ota/a-publier/
+*.bin
