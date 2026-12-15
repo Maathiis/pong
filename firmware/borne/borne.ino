@@ -782,7 +782,11 @@ void loop() {
   verifierAbandon();
 
   // 3. étape courante
-  const uint32_t ecoule = maintenant - debutEtape;
+  // Une commande traitée plus haut (start, stop…) a pu changer d'étape APRÈS la lecture de
+  // « maintenant » : debutEtape est alors un peu dans le futur. Sans cette garde, la
+  // soustraction non signée donnait un temps énorme et l'étape se terminait aussitôt
+  // (compte à rebours sauté en ligne, animation de fin et écran STOP écourtés).
+  const uint32_t ecoule = (int32_t)(maintenant - debutEtape) > 0 ? maintenant - debutEtape : 0;
   uint8_t lum = LUM_NORMALE;
   bool qrAffiche = false;
   bool indicateur = true;
