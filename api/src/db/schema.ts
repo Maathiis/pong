@@ -86,4 +86,3 @@ export const matchEvents = pgTable('match_events', {
 export type User = typeof users.$inferSelect;
 export type Borne = typeof bornes.$inferSelect;
 export type Match = typeof matches.$inferSelect;
-export type MatchEvent = typeof matchEvents.$inferSelect;

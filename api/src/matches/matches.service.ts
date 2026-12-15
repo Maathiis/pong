@@ -63,8 +63,6 @@ export function normalizeJoinCode(raw: unknown): string | null {
   return /^PONG:[2-9A-HJ-NP-Z]{8}$/.test(code) ? code : null;
 }
 
-export type MatchDto = Awaited<ReturnType<MatchesService['toDto']>>;
-
 @Injectable()
 export class MatchesService implements OnModuleInit {
   private readonly logger = new Logger('Matches');

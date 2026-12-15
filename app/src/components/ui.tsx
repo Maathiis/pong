@@ -28,11 +28,6 @@ export function T({ size = 22, color = colors.ink, style, ...rest }: TextProps &
   return <Text {...rest} style={[{ fontFamily: fonts.mono, fontSize: size, color, lineHeight: size * 1.1 }, style]} />;
 }
 
-/** Fond crème, sans marge du haut : le bandeau gère la zone de la caméra frontale. */
-export function Screen({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[{ flex: 1, backgroundColor: colors.cream }, style]}>{children}</View>;
-}
-
 /** Petit nuage pixel (rectangles blancs). */
 export function Cloud({ style }: { style?: StyleProp<ViewStyle> }) {
   return (

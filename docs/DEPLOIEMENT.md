@@ -11,7 +11,7 @@ et dans l'appli / le firmware.
 VPS (164.132.199.27)
 ├── /srv/proxy/              Caddy commun (conteneur proxy-caddy-1) : seul sur les ports 80/443, HTTPS automatique
 │   └── sites/*.caddy        un fichier par site → install.sh y dépose pong.caddy
-├── /srv/fireline/…          Fireline (site client, partira sur un autre VPS) : rien de Pong n'en dépend
+├── /srv/…                   d'autres projets, isolés : rien de Pong n'en dépend
 └── /srv/pong/               Pong : API + Postgres + Mosquitto, dans le projet Docker « pong »
 ```
 
