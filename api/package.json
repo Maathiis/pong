@@ -10,7 +10,12 @@
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main.js",
     "format": "prettier --write \"src/**/*.ts\"",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:e2e": "vitest run --project e2e"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
@@ -32,13 +37,18 @@
     "socket.io": "^4.8.4"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@nestjs/cli": "^12.0.0",
     "@nestjs/schematics": "^12.0.0",
     "@types/express": "^5.0.0",
     "@types/node": "^24.0.0",
     "@types/pg": "^8.23.1",
     "drizzle-kit": "^0.31.11",
+    "eslint": "^10.17.0",
     "prettier": "^3.4.2",
-    "typescript": "^6.0.2"
+    "socket.io-client": "^4.8.4",
+    "typescript": "^6.0.2",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
   }
 }
