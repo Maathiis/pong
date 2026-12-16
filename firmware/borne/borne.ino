@@ -27,6 +27,9 @@
 //
 //  Secours sans réseau : si la borne n'a ni QR ni salle d'attente (hors ligne),
 //  un appui sur un bouton lance une partie locale contre le bot, jamais envoyée.
+//  Partie solo : au repos (QR affiché), les deux boutons maintenus 3 s -> partie
+//  locale contre le bot, sans téléphone. Elle n'est pas enregistrée, et une partie
+//  lancée depuis l'appli (start du serveur) la remplace.
 //  Abandon : les deux boutons maintenus 3 s pendant une partie -> event abort.
 // =============================================================================
 #include <Adafruit_NeoPixel.h>
@@ -58,6 +61,7 @@ const char* PSEUDO_LOCAL = "J1";      // partie locale de secours (hors ligne)
 #define PIN_J1_BAS  26
 #define VITESSE_JOUEUR 0.45f        // px par tick : la raquette avance tant que le bouton est maintenu
 #define DUREE_ABANDON_MS 3000       // les deux boutons maintenus -> abandon
+#define DUREE_SOLO_MS 3000          // au repos, les deux boutons maintenus -> partie solo contre le bot
 
 // ----------------------------------------------------------------------------- matrice
 #define NB_MODULES 9
@@ -320,7 +324,9 @@ void engager(int vers) {                     // 1 = vers la gauche, 2 = vers la 
   visee2 = aleaf(-3, 3);
   renvois = rebonds = 0; vitMax = 1;
 }
+bool relacheRequis = false;   // les boutons doivent être relâchés avant de compter un abandon
 void demarrerPartie(const char* id, const char* gauche, const char* droite) {
+  relacheRequis = true;
   if (!id[0]) manette = false;               // partie locale : toujours contre le bot
   strlcpy(matchId, id, sizeof matchId);
   enMatch = id[0] != 0;
@@ -702,6 +708,8 @@ void suivante() {
 // Les deux boutons maintenus 3 s pendant une partie : abandon
 void verifierAbandon() {
   static uint32_t depuis = 0;
+  // Après un lancement aux deux boutons, il faut d'abord les relâcher
+  if (relacheRequis) { if (!hautStable && !basStable) relacheRequis = false; depuis = 0; return; }
   if (!(hautStable && basStable) || !enJeu()) { depuis = 0; return; }
   if (!depuis) depuis = millis();
   if (millis() - depuis < DUREE_ABANDON_MS) return;
@@ -791,6 +799,22 @@ void loop() {
   bool qrAffiche = false;
   bool indicateur = true;
   const EtatOta ota = otaEtat();
+
+  // Partie solo sans téléphone : au repos, les deux boutons maintenus 3 s
+  // (pas pendant qu'un joueur attend dans la salle : il a déjà scanné le QR)
+  static uint32_t deuxDepuis = 0;
+  if (etape == REPOS && ota == OTA_RIEN && hautStable && basStable && !(lobbyActif && reseauEnLigne())) {
+    if (!deuxDepuis) deuxDepuis = maintenant;
+    if (maintenant - deuxDepuis >= DUREE_SOLO_MS) {
+      deuxDepuis = 0;
+      Serial.println("[local] partie solo contre le bot (deux boutons 3 s), non enregistrée");
+      cible = 7; nbCompte = 5;
+      demarrerPartie("", PSEUDO_LOCAL, "BOT");
+    }
+  } else {
+    deuxDepuis = 0;
+  }
+
   switch (etape) {
     case REPOS:
       if (ota != OTA_RIEN) {
@@ -854,6 +878,11 @@ void loop() {
   }
   if (etape != JEU) accu = 0;
   if (indicateur) indicateurReseau(maintenant);
+  // Jauge du lancement solo : la dernière ligne se remplit pendant les 3 s
+  if (deuxDepuis && etape == REPOS) {
+    const int n = (int)((maintenant - deuxDepuis) * W / DUREE_SOLO_MS);
+    for (int x = 0; x < W; x++) px(x, H - 1, x < n ? ORANGE : RGB{0, 0, 0});
+  }
   const float fondu = (etape == REPOS && !qrValide) ? min(1.0f, ecoule / 400.0f) : 1.0f;
   budgetMa = qrAffiche ? BUDGET_QR_MA : BUDGET_MA;
   // Pendant un téléchargement OTA : 10 images/s suffisent, la flash a la priorité

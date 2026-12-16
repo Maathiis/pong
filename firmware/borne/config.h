@@ -5,7 +5,7 @@
 #pragma once
 
 // Version du firmware : À INCRÉMENTER avant chaque mise à jour OTA (voir outils-ota)
-#define FW_VERSION 4
+#define FW_VERSION 5
 
 #define BORNE_ID   "borne-01"        // = identifiant MQTT = client id (règles d'accès du broker)
 
