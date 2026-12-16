@@ -750,6 +750,7 @@ void setup() {
   qrInverse = prefs.getBool("qrInverse", false);
   Serial.printf("[qr] luminosité %d/255, %s\n", NIVEAUX_QR[qrNiveau], qrInverse ? "inversé" : "normal (fond allumé)");
   otaPreparer();
+  otaVerifierDemarrage();                 // version en essai après une mise à jour ?
   reseauDemarrer();                       // tâche réseau sur le cœur 0
   changer(REPOS);
 }
@@ -783,6 +784,7 @@ void loop() {
   }
   // Une mise à jour ne peut se faire qu'au repos, jamais en pleine partie
   otaJeuLibre(etape == REPOS);
+  otaSurveillerEssai();                   // version en essai qui ne joint pas le serveur -> retour arrière
 
   // résumé de la connexion toutes les 10 s sur le moniteur série
   static uint32_t journal = 0;

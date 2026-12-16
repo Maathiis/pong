@@ -16,6 +16,10 @@
 //  5. Elle n'active la nouvelle partition que si l'empreinte correspond. Sinon
 //     elle abandonne et garde l'ancien firmware. Puis elle redémarre.
 //
+//  6. Au redémarrage, la nouvelle version est « en essai » : elle doit joindre le
+//     serveur MQTT en moins de 3 minutes. Sinon, ou si elle plante avant, la borne
+//     revient toute seule à la version précédente (retour arrière automatique).
+//
 //  TLS (racines de config.h) protège en plus le transport, mais la sécurité
 //  repose sur la signature : même un serveur compromis ne peut pas installer
 //  un firmware qui n'a pas été signé par Nathan.
@@ -29,10 +33,18 @@
 #include <mbedtls/md.h>
 #include <mbedtls/pk.h>
 #include <mbedtls/base64.h>
+#include <esp_ota_ops.h>
 #include "config.h"
 #include "ota.h"
 
+// Le cœur Arduino valide d'office une nouvelle version au démarrage. En renvoyant
+// true, on lui dit qu'on la validera nous-mêmes, après une connexion réussie.
+extern "C" bool verifyRollbackLater() { return true; }
+
 namespace {
+const uint32_t DELAI_ESSAI_MS = 3UL * 60 * 1000;   // 3 min pour joindre le serveur
+volatile bool enEssai = false;
+uint32_t debutEssai = 0;
 volatile EtatOta etat = OTA_RIEN;
 volatile int pourcent = 0;
 volatile uint32_t finEtat = 0;        // moment où l'état final (à jour, erreur) a été atteint
@@ -67,6 +79,43 @@ EtatOta otaEtat() {
   // « à jour » et « erreur » restent affichés 3 s, puis on revient au jeu
   if ((etat == OTA_A_JOUR || etat == OTA_ERREUR) && millis() - finEtat > 3000) return OTA_RIEN;
   return etat;
+}
+
+// ----------------------------------------------------------------------------- retour arrière
+void otaVerifierDemarrage() {
+  const esp_partition_t* courante = esp_ota_get_running_partition();
+  esp_ota_img_states_t st = ESP_OTA_IMG_UNDEFINED;
+  if (courante) esp_ota_get_state_partition(courante, &st);
+  Preferences prefs;
+  prefs.begin("ota", true);
+  const long tentee = prefs.getLong("tentee", 0);
+  prefs.end();
+  if (st == ESP_OTA_IMG_PENDING_VERIFY) {
+    enEssai = true;
+    debutEssai = millis();
+    Serial.printf("[ota] version %d EN ESSAI : elle doit joindre le serveur en %lu s, sinon retour à la précédente\n",
+                  FW_VERSION, (unsigned long)(DELAI_ESSAI_MS / 1000));
+  } else if (tentee == FW_VERSION && st != ESP_OTA_IMG_VALID) {
+    // Installée par OTA mais jamais passée « en essai » : le bootloader de ce cœur
+    // ne gère pas le retour arrière. La signature et l'empreinte restent vérifiées.
+    Serial.println("[ota] retour arrière automatique NON pris en charge par ce bootloader");
+  } else {
+    Serial.printf("[ota] version %d validée (retour arrière automatique actif pour la prochaine mise à jour)\n", FW_VERSION);
+  }
+}
+
+void otaConfirmerSiEnEssai() {
+  if (!enEssai) return;
+  enEssai = false;
+  if (esp_ota_mark_app_valid_cancel_rollback() == ESP_OK)
+    Serial.printf("[ota] version %d VALIDÉE : connexion au serveur réussie, elle est gardée\n", FW_VERSION);
+}
+
+void otaSurveillerEssai() {
+  if (!enEssai || millis() - debutEssai < DELAI_ESSAI_MS) return;
+  Serial.println("[ota] la nouvelle version n'a pas joint le serveur à temps : RETOUR À LA VERSION PRÉCÉDENTE");
+  delay(300);
+  esp_ota_mark_app_invalid_rollback_and_reboot();   // redémarre sur l'ancienne partition
 }
 
 // ----------------------------------------------------------------------------- signature
@@ -136,7 +185,7 @@ void otaExecuter() {
   prefs.begin("ota", false);
   if (prefs.getLong("tentee", 0) == version) {
     prefs.end();
-    return fin(OTA_ERREUR, "version déjà installée mais FW_VERSION pas incrémenté : republier");
+    return fin(OTA_ERREUR, "version déjà essayée (retour arrière, ou FW_VERSION pas incrémenté) : publier une version plus récente");
   }
 
   // 2. Signature du manifeste (avant de télécharger quoi que ce soit)

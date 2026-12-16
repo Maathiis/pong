@@ -1,0 +1,64 @@
+Preuve : file des buts de la borne pendant une coupure réseau (16/12/2026, vraie borne, firmware v5)
+Partie en ligne NATHAN contre le bot, matchId 86d484a2-306a-4b38-b622-80ef8fecadaa.
+Le partage de connexion est coupé vers 11:48:21 et rallumé vers 11:48:47 (environ 26 s).
+- Pendant la coupure, 3 buts sont gardés en file (1, puis 2, puis 3 en file) ; la partie continue sur la borne.
+- À la reconnexion (11:48:50.230), les 3 buts sont renvoyés dans l'ordre (seq 2, 3, 4) en 0,37 s ;
+  le serveur renvoie le score après chacun et rattrape 2-2 à 11:48:50.839.
+- Fin de partie 4-7 : 11 buts, seq 1 à 11 sans trou ni doublon ; stop du serveur 0,24 s après le dernier but.
+Extrait du moniteur série (115200 bauds, horodatage de l'IDE Arduino) :
+
+11:47:54.907 -> [cmd] {"type":"lobby","left":"NATHAN","right":"BOT","ready":true,"bot":"right"}
+11:47:55.052 -> [cmd] {"type":"qr","code":null}
+11:47:57.716 -> [cmd] {"type":"start","matchId":"86d484a2-306a-4b38-b622-80ef8fecadaa","countdown":5,"targetScore":7,"left":"NATHAN","right":"BOT","bot":"right","remote":null}
+11:47:57.757 -> [etape] COMPTE
+11:48:00.631 -> [etat] Wi-Fi « samsungs21 » ok, IP 10.48.130.151, signal -33 dBm | MQTT : connecté | 0 événement(s) en file
+11:48:03.463 -> [etape] JEU
+11:48:10.646 -> [etat] Wi-Fi « samsungs21 » ok, IP 10.48.130.151, signal -38 dBm | MQTT : connecté | 0 événement(s) en file
+11:48:15.339 -> [but] gauche marque, 1-0 (renvois 14, rebonds 8, vitesse x2.6)
+11:48:15.339 -> [etape] BUT
+11:48:15.511 -> [mqtt] -> events {"type":"goal","matchId":"86d484a2-306a-4b38-b622-80ef8fecadaa","seq":1,"side":"left","rallyHits":14,"bounces":8,"maxSpeed":2.6}
+11:48:15.717 -> [cmd] {"type":"score","matchId":"86d484a2-306a-4b38-b622-80ef8fecadaa","left":1,"right":0,"matchPoint":null}
+11:48:16.267 -> [etape] BUT (noms)
+11:48:18.099 -> [etape] RELANCE
+11:48:20.491 -> [etape] JEU
+11:48:20.664 -> [etat] Wi-Fi « samsungs21 » ok, IP 10.48.130.151, signal -30 dBm | MQTT : connecté | 0 événement(s) en file
+11:48:30.551 -> [mqtt] hors ligne : événement gardé (1 en file)
+11:48:30.551 -> [but] gauche marque, 2-0 (renvois 10, rebonds 6, vitesse x2.0)
+11:48:30.551 -> [etape] BUT
+11:48:33.282 -> [etape] RELANCE
+11:48:35.688 -> [etape] JEU
+11:48:36.253 -> [wifi] toujours pas connecté à « samsungs21 », nouvel essai
+11:48:40.305 -> [mqtt] hors ligne : événement gardé (2 en file)
+11:48:40.305 -> [but] droite marque, 2-1 (renvois 3, rebonds 2, vitesse x1.2)
+11:48:40.305 -> [etape] BUT
+11:48:40.690 -> [etat] Wi-Fi « samsungs21 » NON connecté (statut 6) | MQTT : pas de Wi-Fi
+11:48:41.198 -> [etape] BUT (noms)
+11:48:43.032 -> [etape] RELANCE
+11:48:45.401 -> [etape] JEU
+11:48:46.110 -> [mqtt] hors ligne : événement gardé (3 en file)
+11:48:46.110 -> [but] droite marque, 2-2 (renvois 0, rebonds 0, vitesse x1.0)
+11:48:46.110 -> [etape] BUT
+11:48:46.981 -> [etape] BUT (noms)
+11:48:47.247 -> [mqtt] connexion TLS à pong.164-132-199-27.sslip.io:8883...
+11:48:48.832 -> [etape] RELANCE
+11:48:50.230 -> [mqtt] connecté, abonné à pong/bornes/borne-01/commands
+11:48:50.324 -> [cmd] {"type":"qr","code":null}
+11:48:50.324 -> [mqtt] -> events {"type":"goal","matchId":"86d484a2-306a-4b38-b622-80ef8fecadaa","seq":2,"side":"left","rallyHits":10,"bounces":6,"maxSpeed":2.0}
+11:48:50.362 -> [cmd] {"type":"score","matchId":"86d484a2-306a-4b38-b622-80ef8fecadaa","left":2,"right":0,"matchPoint":null}
+11:48:50.434 -> [mqtt] -> events {"type":"goal","matchId":"86d484a2-306a-4b38-b622-80ef8fecadaa","seq":3,"side":"right","rallyHits":3,"bounces":2,"maxSpeed":1.2}
+11:48:50.434 -> [cmd] {"type":"score","matchId":"86d484a2-306a-4b38-b622-80ef8fecadaa","left":2,"right":1,"matchPoint":null}
+11:48:50.596 -> [mqtt] -> events {"type":"goal","matchId":"86d484a2-306a-4b38-b622-80ef8fecadaa","seq":4,"side":"right","rallyHits":0,"bounces":0,"maxSpeed":1.0}
+11:48:50.681 -> [etat] Wi-Fi « samsungs21 » ok, IP 10.48.130.151, signal -23 dBm | MQTT : connecté | 0 événement(s) en file
+11:48:50.839 -> [cmd] {"type":"score","matchId":"86d484a2-306a-4b38-b622-80ef8fecadaa","left":2,"right":2,"matchPoint":null}
+11:48:51.231 -> [etape] JEU
+(... buts seq 5 à 10, chacun envoyé en 0,1 s environ, borne connectée ...)
+11:50:18.205 -> [but] droite marque, 4-7 (renvois 2, rebonds 1, vitesse x1.1)
+11:50:18.205 -> [etape] BUT
+11:50:18.331 -> [mqtt] -> events {"type":"goal","matchId":"86d484a2-306a-4b38-b622-80ef8fecadaa","seq":11,"side":"right","rallyHits":2,"bounces":1,"maxSpeed":1.1}
+11:50:18.573 -> [cmd] {"type":"stop","matchId":"86d484a2-306a-4b38-b622-80ef8fecadaa","reason":"finished","winner":"right"}
+11:50:18.573 -> [cmd] {"type":"qr","code":"PONG:LN8YMFGE"}
+11:50:18.615 -> [qr] affiché : PONG:LN8YMFGE
+11:50:19.063 -> [etape] BUT (noms)
+11:50:20.866 -> [fin] 4-7, gagnant BOT
+11:50:20.909 -> [etape] FIN
+11:50:27.872 -> [etape] REPOS

@@ -5,7 +5,11 @@
 #pragma once
 
 // Version du firmware : À INCRÉMENTER avant chaque mise à jour OTA (voir outils-ota)
-#define FW_VERSION 5
+#define FW_VERSION 6
+
+// 1 = version volontairement cassée (ne joint jamais le serveur), seulement pour
+// prouver le retour arrière automatique. Toujours 0 en temps normal.
+#define TEST_ROLLBACK 0
 
 #define BORNE_ID   "borne-01"        // = identifiant MQTT = client id (règles d'accès du broker)
 

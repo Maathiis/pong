@@ -29,6 +29,13 @@ void otaPreparer();                  // à appeler dans setup(), avant reseauDem
 void otaPrendreAffichage();
 void otaRendreAffichage();
 
+// Retour arrière automatique : une version tout juste installée est « en essai ».
+// Elle doit joindre le serveur MQTT en moins de DELAI_ESSAI_MS ; sinon (ou si elle
+// plante et redémarre avant), le bootloader revient à la version précédente.
+void otaVerifierDemarrage();         // dans setup() : version en essai ou validée ?
+void otaConfirmerSiEnEssai();        // tâche réseau, à la connexion MQTT réussie
+void otaSurveillerEssai();           // loop() : délai dépassé -> retour arrière
+
 // --- côté réseau (cœur 0, tâche réseau)
 bool otaDoitVerifier();              // une vérification est due et le jeu est libre
 void otaExecuter();                  // vérifie, télécharge, installe, redémarre (bloquant)

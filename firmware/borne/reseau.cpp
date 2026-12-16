@@ -61,6 +61,11 @@ void attendreHeure() {
 }
 
 bool connecterMqtt() {
+#if TEST_ROLLBACK
+  // Version volontairement cassée pour prouver le retour arrière : jamais de connexion
+  Serial.println("[mqtt] TEST_ROLLBACK : connexion volontairement refusée");
+  return false;
+#endif
   Serial.printf("[mqtt] connexion TLS à %s:%d...\n", MQTT_HOTE, MQTT_PORT);
   tls.stop();
   if (!mqtt.connect(BORNE_ID, BORNE_ID, MQTT_PASS)) {
@@ -76,6 +81,7 @@ bool connecterMqtt() {
     else etat = NET_MQTT;
     return false;
   }
+  otaConfirmerSiEnEssai();               // une version en essai a fait ses preuves
   // S'abonner AVANT d'annoncer « online » : le serveur répond aussitôt par un qr
   mqtt.subscribe(topicCommandes, 1);
   mqtt.publish(topicStatus, "online", true, 1);
