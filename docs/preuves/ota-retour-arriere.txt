@@ -1,0 +1,46 @@
+Preuve : retour arrière automatique après une mise à jour OTA ratée (16/12/2026, vraie borne)
+Principe : une version tout juste installée démarre « en essai ». Elle doit joindre le serveur MQTT
+en moins de 180 s ; sinon (ou si elle plante avant), l'ESP32 revient tout seul à la version précédente.
+Résultats :
+- Version 6 (normale) : en essai à 12:03:14, validée à 12:03:21 dès la connexion au serveur (7 s).
+- Version 7 (volontairement cassée, TEST_ROLLBACK 1 : ne se connecte jamais) : en essai à 12:10:22,
+  retour arrière à 12:13:22 (180 s), redémarrage sur la version 6 en 3 s, reconnectée à 12:13:33.
+- Après le retour, la borne refuse de retélécharger la version 7 (« version déjà essayée ») : pas de boucle.
+Extraits du moniteur série (115200 bauds, horodatage de l'IDE Arduino) :
+
+--- Version 6 : mise à jour validée ---
+12:03:12.007 -> === Borne Pong borne-01 ===
+12:03:13.991 -> [borne] firmware version 6
+12:03:14.028 -> [ota] version 6 EN ESSAI : elle doit joindre le serveur en 180 s, sinon retour à la précédente
+12:03:14.125 -> [wifi] connexion à « samsungs21 »
+12:03:18.448 -> [mqtt] connexion TLS à pong.164-132-199-27.sslip.io:8883...
+12:03:21.189 -> [ota] version 6 VALIDÉE : connexion au serveur réussie, elle est gardée
+12:03:21.315 -> [mqtt] connecté, abonné à pong/bornes/borne-01/commands
+12:03:21.520 -> [cmd] {"type":"qr","code":"PONG:8RBV6UWR"}
+
+--- Version 7 volontairement cassée : retour arrière vers la version 6 ---
+12:10:22.800 -> [borne] firmware version 7
+12:10:22.800 -> [ota] version 7 EN ESSAI : elle doit joindre le serveur en 180 s, sinon retour à la précédente
+12:10:22.881 -> [wifi] connexion à « samsungs21 »
+12:10:27.233 -> [mqtt] TEST_ROLLBACK : connexion volontairement refusée
+12:10:27.233 -> [mqtt] nouvel essai dans 1 s
+12:10:28.230 -> [mqtt] TEST_ROLLBACK : connexion volontairement refusée
+12:10:28.230 -> [mqtt] nouvel essai dans 2 s
+12:10:30.201 -> [mqtt] TEST_ROLLBACK : connexion volontairement refusée
+12:10:30.239 -> [mqtt] nouvel essai dans 4 s
+12:10:30.480 -> [etat] Wi-Fi « samsungs21 » ok, IP 10.48.130.151, signal -56 dBm | MQTT : connexion MQTT | 0 événement(s) en file
+12:10:34.207 -> [mqtt] TEST_ROLLBACK : connexion volontairement refusée
+12:10:34.207 -> [mqtt] nouvel essai dans 8 s
+12:10:42.201 -> [mqtt] TEST_ROLLBACK : connexion volontairement refusée
+12:10:42.235 -> [mqtt] nouvel essai dans 10 s
+(... nouvel essai toutes les 10 s ...)
+12:13:22.205 -> [mqtt] TEST_ROLLBACK : connexion volontairement refusée
+12:13:22.805 -> [ota] la nouvelle version n'a pas joint le serveur à temps : RETOUR À LA VERSION PRÉCÉDENTE
+12:13:23.376 -> rst:0xc (SW_CPU_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+12:13:24.073 -> === Borne Pong borne-01 ===
+12:13:26.076 -> [borne] firmware version 6
+12:13:26.076 -> [ota] version 6 validée (retour arrière automatique actif pour la prochaine mise à jour)
+12:13:27.463 -> [ota] version actuelle 6, lecture de https://pong.164-132-199-27.sslip.io/firmware/manifest.json
+12:13:30.567 -> [ota] version déjà essayée (retour arrière, ou FW_VERSION pas incrémenté) : publier une version plus récente
+12:13:33.568 -> [mqtt] connecté, abonné à pong/bornes/borne-01/commands
+12:13:33.849 -> [cmd] {"type":"qr","code":"PONG:6YS5FDWL"}

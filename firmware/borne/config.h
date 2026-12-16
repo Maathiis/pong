@@ -5,7 +5,7 @@
 #pragma once
 
 // Version du firmware : À INCRÉMENTER avant chaque mise à jour OTA (voir outils-ota)
-#define FW_VERSION 6
+#define FW_VERSION 8
 
 // 1 = version volontairement cassée (ne joint jamais le serveur), seulement pour
 // prouver le retour arrière automatique. Toujours 0 en temps normal.
